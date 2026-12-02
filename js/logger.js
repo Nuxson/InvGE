@@ -1,15 +1,17 @@
-const Logger = {
+import { Database } from './db.js';
+
+export const Logger = {
   async log(userId, action, data) {
     const user = await Database.getUser(userId);
     if (!user) return;
-    
+
     let message = '';
-    let logType = 'info'; // для CSS-стилизации
+    let logType = 'info';
     let itemId = 0, itemName = '-', quantity = 0, resultQuantity = 0;
     let fromLocationId = null, toLocationId = null;
     let recipientId = null, recipientName = null;
     let debtId = null;
-    
+
     switch (action) {
       case 'взял':
       case 'положил': {
@@ -70,7 +72,7 @@ const Logger = {
       default:
         message = `${user.name} ${action}`;
     }
-    
+
     await Database.addLog({
       timestamp: new Date(),
       userId,
@@ -88,10 +90,10 @@ const Logger = {
       logType,
       message
     });
-    
+
     return message;
   },
-  
+
   async logSystem(message, logType = 'system') {
     await Database.addLog({
       timestamp: new Date(),

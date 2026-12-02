@@ -1,11 +1,16 @@
-const Actions = {
+import { Database } from './db.js';
+import { Logger } from './logger.js';
+import { UI } from './ui.js';
+import { Utils } from './utils.js';
+
+export const Actions = {
   currentState: 'main',
   context: {},
   currentUserId: null,
-  
+
   setCurrentUser(userId) { this.currentUserId = userId; },
   async getCurrentUser() { return await Database.getUser(this.currentUserId); },
-  
+
   async canPerform(action) {
     const user = await this.getCurrentUser();
     if (!user) return false;
@@ -16,12 +21,12 @@ const Actions = {
     };
     return permissions[user.role]?.includes(action) || false;
   },
-  
+
   resetState() {
     this.currentState = 'main';
     this.context = {};
   },
-  
+
   // ===================== СОСТОЯНИЯ =====================
   states: {
     main: async () => {
@@ -41,7 +46,7 @@ const Actions = {
       if (await Actions.canPerform('manage_users')) buttons.push({ text: 'Пользователи', action: 'manage_users', style: 'admin' });
       return buttons;
     },
-    
+
     select_item_take: async () => {
       return (Actions.context.availableItems || []).map(item => ({
         text: `${item.name} (${item.quantity})`,
@@ -49,7 +54,7 @@ const Actions = {
         params: { itemId: item.id, itemName: item.name }
       }));
     },
-    
+
     select_quantity_take: () => [
       { text: '1', action: 'take_quantity', params: { qty: 1 } },
       { text: '3', action: 'take_quantity', params: { qty: 3 } },
@@ -57,17 +62,17 @@ const Actions = {
       { text: '10', action: 'take_quantity', params: { qty: 10 } },
       { text: 'Отмена', action: 'cancel', style: 'danger' }
     ],
-    
+
     select_item_add: async () => {
       const buttons = (Actions.context.availableItems || []).map(item => ({
         text: item.name,
         action: 'select_item_for_add',
         params: { itemId: item.id, itemName: item.name }
       }));
-      buttons.push({ text: '+ Новый предмет', action: 'add_new_item', style: 'primary' });
+      buttons.push({ text: 'Новый предмет', action: 'add_new_item', style: 'primary' });
       return buttons;
     },
-    
+
     select_quantity_add: () => [
       { text: '1', action: 'add_quantity', params: { qty: 1 } },
       { text: '5', action: 'add_quantity', params: { qty: 5 } },
@@ -75,7 +80,7 @@ const Actions = {
       { text: '50', action: 'add_quantity', params: { qty: 50 } },
       { text: 'Отмена', action: 'cancel', style: 'danger' }
     ],
-    
+
     select_item_transfer: async () => {
       return (Actions.context.availableItems || []).map(item => ({
         text: `${item.name} (${item.quantity})`,
@@ -83,14 +88,14 @@ const Actions = {
         params: { itemId: item.id, itemName: item.name }
       }));
     },
-    
+
     select_quantity_transfer: () => [
       { text: '1', action: 'transfer_quantity', params: { qty: 1 } },
       { text: '3', action: 'transfer_quantity', params: { qty: 3 } },
       { text: '5', action: 'transfer_quantity', params: { qty: 5 } },
       { text: 'Отмена', action: 'cancel', style: 'danger' }
     ],
-    
+
     select_recipient: async () => {
       const users = await Database.getAllUsers();
       const currentUser = await Actions.getCurrentUser();
@@ -100,7 +105,7 @@ const Actions = {
         params: { userId: u.id, userName: u.name }
       }));
     },
-    
+
     select_item_move: async () => {
       return (Actions.context.availableItems || []).map(item => ({
         text: `${item.name} (${item.quantity})`,
@@ -108,7 +113,7 @@ const Actions = {
         params: { itemId: item.id, itemName: item.name }
       }));
     },
-    
+
     select_quantity_move: () => [
       { text: '1', action: 'move_quantity', params: { qty: 1 } },
       { text: '5', action: 'move_quantity', params: { qty: 5 } },
@@ -116,7 +121,7 @@ const Actions = {
       { text: 'Все', action: 'move_quantity', params: { qty: 'all' } },
       { text: 'Отмена', action: 'cancel', style: 'danger' }
     ],
-    
+
     select_location_to: async () => {
       const locations = await Database.getAllLocations();
       const item = await Database.getItem(Actions.context.selectedItem.itemId);
@@ -126,7 +131,7 @@ const Actions = {
         params: { locationId: l.id, locationName: l.name }
       }));
     },
-    
+
     select_debt_to_return: async () => {
       const user = await Actions.getCurrentUser();
       const debts = await Database.getActiveDebtsByUser(user.id);
@@ -148,7 +153,7 @@ const Actions = {
       buttons.push({ text: 'Отмена', action: 'cancel', style: 'danger' });
       return buttons;
     },
-    
+
     confirm_return_quantity: () => {
       const debt = Actions.context.selectedDebt;
       const buttons = [];
@@ -159,8 +164,8 @@ const Actions = {
       return buttons;
     }
   },
-  
-  // ===================== ОБРАБОТЧИКИ =====================
+
+  // ===================== ОБРАБОТЧИКИ (вызываются через execute) =====================
   handlers: {
     async show_items_take() {
       const items = await Database.getAllItems();
@@ -168,14 +173,14 @@ const Actions = {
       Actions.currentState = 'select_item_take';
       UI.renderActions();
     },
-    
+
     async select_item_for_take(params) {
       Actions.context.selectedItem = params;
       Actions.currentState = 'select_quantity_take';
       UI.renderActions();
       UI.addSystemMessage(`${params.itemName}. Сколько взять?`);
     },
-    
+
     async take_quantity(params) {
       const item = Actions.context.selectedItem;
       const qty = params.qty;
@@ -191,21 +196,21 @@ const Actions = {
         UI.addSystemMessage(`Ошибка: ${e.message}`, 'error');
       }
     },
-    
+
     async show_items_add() {
       const items = await Database.getAllItems();
       Actions.context.availableItems = items;
       Actions.currentState = 'select_item_add';
       UI.renderActions();
     },
-    
+
     async select_item_for_add(params) {
       Actions.context.selectedItem = params;
       Actions.currentState = 'select_quantity_add';
       UI.renderActions();
       UI.addSystemMessage(`${params.itemName}. Сколько положить?`);
     },
-    
+
     async add_quantity(params) {
       const item = Actions.context.selectedItem;
       const qty = params.qty;
@@ -217,7 +222,7 @@ const Actions = {
       UI.renderActions();
       await UI.renderLogs();
     },
-    
+
     async add_new_item() {
       UI.showModal({
         title: 'Новый предмет',
@@ -234,9 +239,9 @@ const Actions = {
         onOpen: async () => {
           const categories = await Database.getAllCategories();
           const locations = await Database.getAllLocations();
-          document.getElementById('new-item-category').innerHTML = 
+          document.getElementById('new-item-category').innerHTML =
             categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-          document.getElementById('new-item-location').innerHTML = 
+          document.getElementById('new-item-location').innerHTML =
             locations.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
         },
         actions: [
@@ -245,7 +250,7 @@ const Actions = {
         ]
       });
     },
-    
+
     async create_item() {
       const name = document.getElementById('new-item-name').value.trim();
       const qty = Utils.parseNumber(document.getElementById('new-item-qty').value);
@@ -261,35 +266,34 @@ const Actions = {
       Actions.currentState = 'select_quantity_add';
       UI.renderActions();
     },
-    
+
     async show_items_transfer() {
       const items = await Database.getAllItems();
       Actions.context.availableItems = items.filter(i => i.quantity > 0);
       Actions.currentState = 'select_item_transfer';
       UI.renderActions();
     },
-    
+
     async select_item_for_transfer(params) {
       Actions.context.selectedItem = params;
       Actions.currentState = 'select_quantity_transfer';
       UI.renderActions();
       UI.addSystemMessage(`${params.itemName}. Сколько передать?`);
     },
-    
+
     async transfer_quantity(params) {
       Actions.context.transferQty = params.qty;
       Actions.currentState = 'select_recipient';
       UI.renderActions();
       UI.addSystemMessage('Кому передать? (создастся долг на возврат)');
     },
-    
+
     async select_recipient_for_transfer(params) {
       const item = Actions.context.selectedItem;
       const qty = Actions.context.transferQty;
       const user = await Actions.getCurrentUser();
       try {
         const newQty = await Database.updateItemQuantity(item.itemId, -qty);
-        // Создаем долг
         const debtId = await Database.addDebt({
           timestamp: new Date(),
           fromUserId: user.id,
@@ -312,21 +316,21 @@ const Actions = {
         UI.addSystemMessage(`Ошибка: ${e.message}`, 'error');
       }
     },
-    
+
     async show_items_move() {
       const items = await Database.getAllItems();
       Actions.context.availableItems = items.filter(i => i.quantity > 0);
       Actions.currentState = 'select_item_move';
       UI.renderActions();
     },
-    
+
     async select_item_for_move(params) {
       Actions.context.selectedItem = params;
       Actions.currentState = 'select_quantity_move';
       UI.renderActions();
       UI.addSystemMessage(`${params.itemName}. Сколько переместить?`);
     },
-    
+
     async move_quantity(params) {
       const item = await Database.getItem(Actions.context.selectedItem.itemId);
       const qty = params.qty === 'all' ? item.quantity : params.qty;
@@ -335,7 +339,7 @@ const Actions = {
       UI.renderActions();
       UI.addSystemMessage('Куда переместить?');
     },
-    
+
     async select_location_for_move(params) {
       const item = Actions.context.selectedItem;
       const qty = Actions.context.moveQty;
@@ -355,31 +359,26 @@ const Actions = {
         UI.addSystemMessage(`Ошибка: ${e.message}`, 'error');
       }
     },
-    
-    // ========== НОВОЕ: ВОЗВРАТ ДОЛГОВ ==========
+
     async show_return_debts() {
       Actions.currentState = 'select_debt_to_return';
       UI.renderActions();
     },
-    
+
     async select_debt_for_return(params) {
       Actions.context.selectedDebt = params;
       Actions.currentState = 'confirm_return_quantity';
       UI.renderActions();
       UI.addSystemMessage(`${params.itemName} от ${params.fromName}. Сколько вернуть? (макс: ${params.quantity})`);
     },
-    
+
     async return_debt_quantity(params) {
       const debt = Actions.context.selectedDebt;
       const qty = params.qty;
       const user = await Actions.getCurrentUser();
       try {
-        // Возвращаем предмет на склад (увеличиваем остаток)
-        const newQty = await Database.updateItemQuantity(
-          (await Database.getDebt(debt.debtId)).itemId, qty
-        );
-        // Закрываем долг (полностью или частично)
         const originalDebt = await Database.getDebt(debt.debtId);
+        const newQty = await Database.updateItemQuantity(originalDebt.itemId, qty);
         const newReturned = (originalDebt.returnedQuantity || 0) + qty;
         const newStatus = newReturned >= originalDebt.quantity ? 'returned' : 'active';
         await Database.db.debts.update(debt.debtId, {
@@ -387,9 +386,7 @@ const Actions = {
           returnedAt: newStatus === 'returned' ? new Date() : null,
           status: newStatus
         });
-        await Logger.log(user.id, 'вернул', {
-          debtId: debt.debtId, quantity: qty
-        });
+        await Logger.log(user.id, 'вернул', { debtId: debt.debtId, quantity: qty });
         const statusText = newStatus === 'returned' ? 'долг закрыт' : `осталось вернуть ${originalDebt.quantity - newReturned}`;
         UI.addSystemMessage(`Вернул ${qty} ${debt.itemName}. ${statusText}`);
         Actions.resetState();
@@ -399,13 +396,10 @@ const Actions = {
         UI.addSystemMessage(`Ошибка: ${e.message}`, 'error');
       }
     },
-    
+
     async show_all_debts() {
       const debts = await Database.getActiveDebts();
-      if (debts.length === 0) {
-        UI.addSystemMessage('Активных долгов нет');
-        return;
-      }
+      if (debts.length === 0) { UI.addSystemMessage('Активных долгов нет'); return; }
       const lines = [];
       for (const d of debts) {
         const from = await Database.getUser(d.fromUserId);
@@ -415,14 +409,11 @@ const Actions = {
       }
       UI.addSystemMessage('Активные долги:\n' + lines.join('\n'));
     },
-    
+
     async show_my_debts() {
       const user = await Actions.getCurrentUser();
       const debts = await Database.getActiveDebtsByUser(user.id);
-      if (debts.length === 0) {
-        UI.addSystemMessage('У тебя нет активных долгов');
-        return;
-      }
+      if (debts.length === 0) { UI.addSystemMessage('У тебя нет активных долгов'); return; }
       const lines = [];
       for (const d of debts) {
         const from = await Database.getUser(d.fromUserId);
@@ -431,8 +422,7 @@ const Actions = {
       }
       UI.addSystemMessage('Твои долги:\n' + lines.join('\n'));
     },
-    
-    // ========== ПРОЧЕЕ ==========
+
     async show_stock() {
       const items = await Database.getAllItems();
       const categories = await Database.getAllCategories();
@@ -440,299 +430,304 @@ const Actions = {
       if (items.length === 0) { UI.addSystemMessage('Список пуст'); return; }
       const catMap = Object.fromEntries(categories.map(c => [c.id, c.name]));
       const locMap = Object.fromEntries(locations.map(l => [l.id, l.name]));
-      const text = items.map(i => 
+      const text = items.map(i =>
         `${i.name}: ${i.quantity} [${catMap[i.categoryId] || '-'} / ${locMap[i.locationId] || '-'}]`
       ).join('\n');
       UI.addSystemMessage(text);
     },
-    
+
     async show_history() {
       const logs = await Database.getRecentLogs(20);
       if (logs.length === 0) { UI.addSystemMessage('История пуста'); return; }
-      const text = logs.reverse().map(l => 
-        `[${Utils.formatTime(l.timestamp)}] ${l.message}`
-      ).join('\n');
+      const text = logs.reverse().map(l => `[${Utils.formatTime(l.timestamp)}] ${l.message}`).join('\n');
       UI.addSystemMessage(text);
     },
-    
-    async manage_items() {
-      const items = await Database.getAllItems();
-      const categories = await Database.getAllCategories();
-      const locations = await Database.getAllLocations();
-      const catMap = Object.fromEntries(categories.map(c => [c.id, c.name]));
-      const locMap = Object.fromEntries(locations.map(l => [l.id, l.name]));
-      UI.showModal({
-        title: 'Предметы',
-        body: items.length === 0 
-          ? '<div class="empty">Нет предметов</div>'
-          : items.map(i => `
-              <div class="list-item">
-                <span>${Utils.escapeHtml(i.name)} (${i.quantity}) — ${catMap[i.categoryId] || '-'} / ${locMap[i.locationId] || '-'}</span>
-                <div class="item-actions">
-                  <button class="mini-btn" data-action="edit-item" data-id="${i.id}">изм</button>
-                  <button class="mini-btn danger" data-action="delete-item" data-id="${i.id}">удл</button>
-                </div>
-              </div>
-            `).join(''),
-        actions: [{ text: 'Закрыть', action: 'close' }],
-        onOpen: () => {
-          document.querySelectorAll('[data-action="edit-item"]').forEach(btn => {
-            btn.onclick = () => Actions.editItem(parseInt(btn.dataset.id));
-          });
-          document.querySelectorAll('[data-action="delete-item"]').forEach(btn => {
-            btn.onclick = () => Actions.deleteItem(parseInt(btn.dataset.id));
-          });
-        }
-      });
-    },
-    
-    async editItem(id) {
-      const item = await Database.getItem(id);
-      const categories = await Database.getAllCategories();
-      const locations = await Database.getAllLocations();
-      UI.showModal({
-        title: 'Редактировать предмет',
-        body: `
-          <label>Название</label>
-          <input type="text" id="edit-item-name" value="${Utils.escapeHtml(item.name)}">
-          <label>Количество</label>
-          <input type="number" id="edit-item-qty" value="${item.quantity}" min="0">
-          <label>Категория</label>
-          <select id="edit-item-category">
-            ${categories.map(c => `<option value="${c.id}" ${c.id === item.categoryId ? 'selected' : ''}>${c.name}</option>`).join('')}
-          </select>
-          <label>Локация</label>
-          <select id="edit-item-location">
-            ${locations.map(l => `<option value="${l.id}" ${l.id === item.locationId ? 'selected' : ''}>${l.name}</option>`).join('')}
-          </select>
-        `,
-        actions: [
-          { text: 'Отмена', action: 'close', style: 'danger' },
-          { text: 'Сохранить', action: 'save_item', style: 'primary', params: { id } }
-        ]
-      });
-    },
-    
-    async save_item(params) {
-      const name = document.getElementById('edit-item-name').value.trim();
-      const quantity = Utils.parseNumber(document.getElementById('edit-item-qty').value);
-      const categoryId = Utils.parseNumber(document.getElementById('edit-item-category').value);
-      const locationId = Utils.parseNumber(document.getElementById('edit-item-location').value);
-      if (!name) { UI.addSystemMessage('Ошибка: укажите название', 'error'); return; }
-      await Database.updateItem(params.id, { name, quantity, categoryId, locationId });
-      const user = await Actions.getCurrentUser();
-      await Logger.log(user.id, 'изменил', { entityType: 'предмет', entityName: name });
-      UI.hideModal();
-      UI.addSystemMessage(`Изменен предмет: ${name}`);
-      await UI.renderLogs();
-      Actions.manage_items();
-    },
-    
-    async deleteItem(id) {
-      const item = await Database.getItem(id);
-      if (!confirm(`Удалить предмет "${item.name}"?`)) return;
-      await Database.deleteItem(id);
-      const user = await Actions.getCurrentUser();
-      await Logger.log(user.id, 'удалил', { entityType: 'предмет', entityName: item.name });
-      UI.hideModal();
-      UI.addSystemMessage(`Удален предмет: ${item.name}`);
-      await UI.renderLogs();
-    },
-    
-    async manage_categories() {
-      const categories = await Database.getAllCategories();
-      UI.showModal({
-        title: 'Категории',
-        body: `
-          <div style="margin-bottom: 12px;">
-            <input type="text" id="new-category-name" placeholder="Новая категория">
-            <button class="btn" id="btn-add-category" style="margin-top: 4px;">Добавить</button>
-          </div>
-          ${categories.length === 0 
-            ? '<div class="empty">Нет категорий</div>'
-            : categories.map(c => `
-                <div class="list-item">
-                  <span>${Utils.escapeHtml(c.name)}</span>
-                  <div class="item-actions">
-                    <button class="mini-btn danger" data-action="delete-category" data-id="${c.id}">удл</button>
-                  </div>
-                </div>
-              `).join('')}
-        `,
-        actions: [{ text: 'Закрыть', action: 'close' }],
-        onOpen: () => {
-          document.getElementById('btn-add-category').onclick = () => Actions.addCategory();
-          document.querySelectorAll('[data-action="delete-category"]').forEach(btn => {
-            btn.onclick = () => Actions.deleteCategory(parseInt(btn.dataset.id));
-          });
-        }
-      });
-    },
-    
-    async addCategory() {
-      const name = document.getElementById('new-category-name').value.trim();
-      if (!name) return;
-      await Database.addCategory(name);
-      const user = await Actions.getCurrentUser();
-      await Logger.log(user.id, 'создал', { entityType: 'категорию', entityName: name });
-      UI.addSystemMessage(`Создана категория: ${name}`);
-      await UI.renderLogs();
-      Actions.manage_categories();
-    },
-    
-    async deleteCategory(id) {
-      const cat = await Database.getCategory(id);
-      const items = await Database.getItemsByCategory(id);
-      if (items.length > 0) {
-        UI.addSystemMessage(`Ошибка: в категории "${cat.name}" есть предметы`, 'error');
-        return;
-      }
-      if (!confirm(`Удалить категорию "${cat.name}"?`)) return;
-      await Database.deleteCategory(id);
-      const user = await Actions.getCurrentUser();
-      await Logger.log(user.id, 'удалил', { entityType: 'категорию', entityName: cat.name });
-      UI.addSystemMessage(`Удалена категория: ${cat.name}`);
-      await UI.renderLogs();
-      Actions.manage_categories();
-    },
-    
-    async manage_locations() {
-      const locations = await Database.getAllLocations();
-      UI.showModal({
-        title: 'Локации',
-        body: `
-          <div style="margin-bottom: 12px;">
-            <input type="text" id="new-location-name" placeholder="Новая локация">
-            <button class="btn" id="btn-add-location" style="margin-top: 4px;">Добавить</button>
-          </div>
-          ${locations.length === 0 
-            ? '<div class="empty">Нет локаций</div>'
-            : locations.map(l => `
-                <div class="list-item">
-                  <span>${Utils.escapeHtml(l.name)}</span>
-                  <div class="item-actions">
-                    <button class="mini-btn danger" data-action="delete-location" data-id="${l.id}">удл</button>
-                  </div>
-                </div>
-              `).join('')}
-        `,
-        actions: [{ text: 'Закрыть', action: 'close' }],
-        onOpen: () => {
-          document.getElementById('btn-add-location').onclick = () => Actions.addLocation();
-          document.querySelectorAll('[data-action="delete-location"]').forEach(btn => {
-            btn.onclick = () => Actions.deleteLocation(parseInt(btn.dataset.id));
-          });
-        }
-      });
-    },
-    
-    async addLocation() {
-      const name = document.getElementById('new-location-name').value.trim();
-      if (!name) return;
-      await Database.addLocation(name);
-      const user = await Actions.getCurrentUser();
-      await Logger.log(user.id, 'создал', { entityType: 'локацию', entityName: name });
-      UI.addSystemMessage(`Создана локация: ${name}`);
-      await UI.renderLogs();
-      Actions.manage_locations();
-    },
-    
-    async deleteLocation(id) {
-      const loc = await Database.getLocation(id);
-      const items = await Database.getItemsByLocation(id);
-      if (items.length > 0) {
-        UI.addSystemMessage(`Ошибка: в локации "${loc.name}" есть предметы`, 'error');
-        return;
-      }
-      if (!confirm(`Удалить локацию "${loc.name}"?`)) return;
-      await Database.deleteLocation(id);
-      const user = await Actions.getCurrentUser();
-      await Logger.log(user.id, 'удалил', { entityType: 'локацию', entityName: loc.name });
-      UI.addSystemMessage(`Удалена локация: ${loc.name}`);
-      await UI.renderLogs();
-      Actions.manage_locations();
-    },
-    
-    async manage_users() {
-      const users = await Database.getAllUsers();
-      const roleNames = { admin: 'админ', keeper: 'кладовщик', user: 'пользователь' };
-      UI.showModal({
-        title: 'Пользователи',
-        body: `
-          <div style="margin-bottom: 12px;">
-            <input type="text" id="new-user-name" placeholder="Имя">
-            <select id="new-user-role" style="margin-top: 4px;">
-              <option value="user">пользователь</option>
-              <option value="keeper">кладовщик</option>
-              <option value="admin">админ</option>
-            </select>
-            <button class="btn" id="btn-add-user" style="margin-top: 4px;">Добавить</button>
-          </div>
-          ${users.map(u => `
-            <div class="list-item">
-              <span>${Utils.escapeHtml(u.name)} [${roleNames[u.role]}]</span>
-              <div class="item-actions">
-                <button class="mini-btn danger" data-action="delete-user" data-id="${u.id}">удл</button>
-              </div>
-            </div>
-          `).join('')}
-        `,
-        actions: [{ text: 'Закрыть', action: 'close' }],
-        onOpen: () => {
-          document.getElementById('btn-add-user').onclick = () => Actions.addUser();
-          document.querySelectorAll('[data-action="delete-user"]').forEach(btn => {
-            btn.onclick = () => Actions.deleteUser(parseInt(btn.dataset.id));
-          });
-        }
-      });
-    },
-    
-    async addUser() {
-      const name = document.getElementById('new-user-name').value.trim();
-      const role = document.getElementById('new-user-role').value;
-      if (!name) return;
-      await Database.addUser(name, role);
-      const currentUser = await Actions.getCurrentUser();
-      await Logger.log(currentUser.id, 'создал', { entityType: 'пользователя', entityName: name });
-      UI.addSystemMessage(`Создан пользователь: ${name}`);
-      await UI.renderLogs();
-      Actions.manage_users();
-    },
-    
-    async deleteUser(id) {
-      const user = await Database.getUser(id);
-      if (id === Actions.currentUserId) {
-        UI.addSystemMessage('Ошибка: нельзя удалить текущего пользователя', 'error');
-        return;
-      }
-      if (!confirm(`Удалить пользователя "${user.name}"?`)) return;
-      await Database.deleteUser(id);
-      const currentUser = await Actions.getCurrentUser();
-      await Logger.log(currentUser.id, 'удалил', { entityType: 'пользователя', entityName: user.name });
-      UI.addSystemMessage(`Удален пользователь: ${user.name}`);
-      await UI.renderLogs();
-      Actions.manage_users();
-    },
-    
+
     async cancel() {
       Actions.resetState();
       UI.renderActions();
       UI.addSystemMessage('Отменено');
     },
-    
+
     async close() {
       UI.hideModal();
     }
   },
-  
+
+  // ===================== МЕТОДЫ ВЕРХНЕГО УРОВНЯ (вызываются как Actions.xxx()) =====================
+
+  async manage_items() {
+    const items = await Database.getAllItems();
+    const categories = await Database.getAllCategories();
+    const locations = await Database.getAllLocations();
+    const catMap = Object.fromEntries(categories.map(c => [c.id, c.name]));
+    const locMap = Object.fromEntries(locations.map(l => [l.id, l.name]));
+    UI.showModal({
+      title: 'Предметы',
+      body: items.length === 0
+        ? '<div class="empty">Нет предметов</div>'
+        : items.map(i => `
+            <div class="list-item">
+              <span>${Utils.escapeHtml(i.name)} (${i.quantity}) — ${catMap[i.categoryId] || '-'} / ${locMap[i.locationId] || '-'}</span>
+              <div class="item-actions">
+                <button class="mini-btn" data-action="edit-item" data-id="${i.id}">изм</button>
+                <button class="mini-btn danger" data-action="delete-item" data-id="${i.id}">удл</button>
+              </div>
+            </div>
+          `).join(''),
+      actions: [{ text: 'Закрыть', action: 'close' }],
+      onOpen: () => {
+        document.querySelectorAll('[data-action="edit-item"]').forEach(btn => {
+          btn.onclick = () => Actions.editItem(btn.dataset.id);
+        });
+        document.querySelectorAll('[data-action="delete-item"]').forEach(btn => {
+          btn.onclick = () => Actions.deleteItem(btn.dataset.id);
+        });
+      }
+    });
+  },
+
+  async editItem(id) {
+    const item = await Database.getItem(id);
+    const categories = await Database.getAllCategories();
+    const locations = await Database.getAllLocations();
+    UI.showModal({
+      title: 'Редактировать предмет',
+      body: `
+        <label>Название</label>
+        <input type="text" id="edit-item-name" value="${Utils.escapeHtml(item.name)}">
+        <label>Количество</label>
+        <input type="number" id="edit-item-qty" value="${item.quantity}" min="0">
+        <label>Категория</label>
+        <select id="edit-item-category">
+          ${categories.map(c => `<option value="${c.id}" ${c.id === item.categoryId ? 'selected' : ''}>${c.name}</option>`).join('')}
+        </select>
+        <label>Локация</label>
+        <select id="edit-item-location">
+          ${locations.map(l => `<option value="${l.id}" ${l.id === item.locationId ? 'selected' : ''}>${l.name}</option>`).join('')}
+        </select>
+      `,
+      actions: [
+        { text: 'Отмена', action: 'close', style: 'danger' },
+        { text: 'Сохранить', action: 'save_item', style: 'primary', params: { id } }
+      ]
+    });
+  },
+
+  async save_item(params) {
+    const name = document.getElementById('edit-item-name').value.trim();
+    const quantity = Utils.parseNumber(document.getElementById('edit-item-qty').value);
+    const categoryId = Utils.parseNumber(document.getElementById('edit-item-category').value);
+    const locationId = Utils.parseNumber(document.getElementById('edit-item-location').value);
+    if (!name) { UI.addSystemMessage('Ошибка: укажите название', 'error'); return; }
+    await Database.updateItem(params.id, { name, quantity, categoryId, locationId });
+    const user = await Actions.getCurrentUser();
+    await Logger.log(user.id, 'изменил', { entityType: 'предмет', entityName: name });
+    UI.hideModal();
+    UI.addSystemMessage(`Изменен предмет: ${name}`);
+    await UI.renderLogs();
+    Actions.manage_items();
+  },
+
+  async deleteItem(id) {
+    const item = await Database.getItem(id);
+    if (!confirm(`Удалить предмет "${item.name}"?`)) return;
+    await Database.deleteItem(id);
+    const user = await Actions.getCurrentUser();
+    await Logger.log(user.id, 'удалил', { entityType: 'предмет', entityName: item.name });
+    UI.hideModal();
+    UI.addSystemMessage(`Удален предмет: ${item.name}`);
+    await UI.renderLogs();
+    Actions.manage_items();
+  },
+
+  async manage_categories() {
+    const categories = await Database.getAllCategories();
+    UI.showModal({
+      title: 'Категории',
+      body: `
+        <div style="margin-bottom: 12px;">
+          <input type="text" id="new-category-name" placeholder="Новая категория">
+          <button class="btn" id="btn-add-category" style="margin-top: 4px;">Добавить</button>
+        </div>
+        ${categories.length === 0
+          ? '<div class="empty">Нет категорий</div>'
+          : categories.map(c => `
+              <div class="list-item">
+                <span>${Utils.escapeHtml(c.name)}</span>
+                <div class="item-actions">
+                  <button class="mini-btn danger" data-action="delete-category" data-id="${c.id}">удл</button>
+                </div>
+              </div>
+            `).join('')}
+      `,
+      actions: [{ text: 'Закрыть', action: 'close' }],
+      onOpen: () => {
+        document.getElementById('btn-add-category').onclick = () => Actions.addCategory();
+        document.querySelectorAll('[data-action="delete-category"]').forEach(btn => {
+          btn.onclick = () => Actions.deleteCategory(btn.dataset.id);
+        });
+      }
+    });
+  },
+
+  async addCategory() {
+    const name = document.getElementById('new-category-name').value.trim();
+    if (!name) return;
+    await Database.addCategory(name);
+    const user = await Actions.getCurrentUser();
+    await Logger.log(user.id, 'создал', { entityType: 'категорию', entityName: name });
+    UI.addSystemMessage(`Создана категория: ${name}`);
+    await UI.renderLogs();
+    Actions.manage_categories();
+  },
+
+  async deleteCategory(id) {
+    const cat = await Database.getCategory(id);
+    const items = await Database.getItemsByCategory(id);
+    if (items.length > 0) {
+      UI.addSystemMessage(`Ошибка: в категории "${cat.name}" есть предметы`, 'error');
+      return;
+    }
+    if (!confirm(`Удалить категорию "${cat.name}"?`)) return;
+    await Database.deleteCategory(id);
+    const user = await Actions.getCurrentUser();
+    await Logger.log(user.id, 'удалил', { entityType: 'категорию', entityName: cat.name });
+    UI.addSystemMessage(`Удалена категория: ${cat.name}`);
+    await UI.renderLogs();
+    Actions.manage_categories();
+  },
+
+  async manage_locations() {
+    const locations = await Database.getAllLocations();
+    UI.showModal({
+      title: 'Локации',
+      body: `
+        <div style="margin-bottom: 12px;">
+          <input type="text" id="new-location-name" placeholder="Новая локация">
+          <button class="btn" id="btn-add-location" style="margin-top: 4px;">Добавить</button>
+        </div>
+        ${locations.length === 0
+          ? '<div class="empty">Нет локаций</div>'
+          : locations.map(l => `
+              <div class="list-item">
+                <span>${Utils.escapeHtml(l.name)}</span>
+                <div class="item-actions">
+                  <button class="mini-btn danger" data-action="delete-location" data-id="${l.id}">удл</button>
+                </div>
+              </div>
+            `).join('')}
+      `,
+      actions: [{ text: 'Закрыть', action: 'close' }],
+      onOpen: () => {
+        document.getElementById('btn-add-location').onclick = () => Actions.addLocation();
+        document.querySelectorAll('[data-action="delete-location"]').forEach(btn => {
+          btn.onclick = () => Actions.deleteLocation(btn.dataset.id);
+        });
+      }
+    });
+  },
+
+  async addLocation() {
+    const name = document.getElementById('new-location-name').value.trim();
+    if (!name) return;
+    await Database.addLocation(name);
+    const user = await Actions.getCurrentUser();
+    await Logger.log(user.id, 'создал', { entityType: 'локацию', entityName: name });
+    UI.addSystemMessage(`Создана локация: ${name}`);
+    await UI.renderLogs();
+    Actions.manage_locations();
+  },
+
+  async deleteLocation(id) {
+    const loc = await Database.getLocation(id);
+    const items = await Database.getItemsByLocation(id);
+    if (items.length > 0) {
+      UI.addSystemMessage(`Ошибка: в локации "${loc.name}" есть предметы`, 'error');
+      return;
+    }
+    if (!confirm(`Удалить локацию "${loc.name}"?`)) return;
+    await Database.deleteLocation(id);
+    const user = await Actions.getCurrentUser();
+    await Logger.log(user.id, 'удалил', { entityType: 'локацию', entityName: loc.name });
+    UI.addSystemMessage(`Удалена локация: ${loc.name}`);
+    await UI.renderLogs();
+    Actions.manage_locations();
+  },
+
+  async manage_users() {
+    const users = await Database.getAllUsers();
+    const roleNames = { admin: 'админ', keeper: 'кладовщик', user: 'пользователь' };
+    UI.showModal({
+      title: 'Пользователи',
+      body: `
+        <div style="margin-bottom: 12px;">
+          <input type="text" id="new-user-name" placeholder="Имя">
+          <select id="new-user-role" style="margin-top: 4px;">
+            <option value="user">пользователь</option>
+            <option value="keeper">кладовщик</option>
+            <option value="admin">админ</option>
+          </select>
+          <button class="btn" id="btn-add-user" style="margin-top: 4px;">Добавить</button>
+        </div>
+        ${users.map(u => `
+          <div class="list-item">
+            <span>${Utils.escapeHtml(u.name)} [${roleNames[u.role]}]</span>
+            <div class="item-actions">
+              <button class="mini-btn danger" data-action="delete-user" data-id="${u.id}">удл</button>
+            </div>
+          </div>
+        `).join('')}
+      `,
+      actions: [{ text: 'Закрыть', action: 'close' }],
+      onOpen: () => {
+        document.getElementById('btn-add-user').onclick = () => Actions.addUser();
+        document.querySelectorAll('[data-action="delete-user"]').forEach(btn => {
+          btn.onclick = () => Actions.deleteUser(btn.dataset.id);
+        });
+      }
+    });
+  },
+
+  async addUser() {
+    const name = document.getElementById('new-user-name').value.trim();
+    const role = document.getElementById('new-user-role').value;
+    if (!name) return;
+    await Database.addUser(name, role);
+    const currentUser = await Actions.getCurrentUser();
+    await Logger.log(currentUser.id, 'создал', { entityType: 'пользователя', entityName: name });
+    UI.addSystemMessage(`Создан пользователь: ${name}`);
+    await UI.renderLogs();
+    Actions.manage_users();
+  },
+
+  async deleteUser(id) {
+    const user = await Database.getUser(id);
+    if (id === Actions.currentUserId) {
+      UI.addSystemMessage('Ошибка: нельзя удалить текущего пользователя', 'error');
+      return;
+    }
+    if (!confirm(`Удалить пользователя "${user.name}"?`)) return;
+    await Database.deleteUser(id);
+    const currentUser = await Actions.getCurrentUser();
+    await Logger.log(currentUser.id, 'удалил', { entityType: 'пользователя', entityName: user.name });
+    UI.addSystemMessage(`Удален пользователь: ${user.name}`);
+    await UI.renderLogs();
+    Actions.manage_users();
+  },
+
+  // ===================== СЛУЖЕБНЫЕ МЕТОДЫ =====================
+
   async execute(action, params = {}) {
     if (this.handlers[action]) {
       await this.handlers[action](params);
+    } else if (typeof this[action] === 'function') {
+      await this[action](params);
     } else {
       console.error('Неизвестное действие:', action);
     }
   },
-  
+
   async getActions() {
     const stateFunc = this.states[this.currentState];
     if (!stateFunc) return [];
