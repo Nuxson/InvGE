@@ -2,6 +2,7 @@ import { Database } from './db.js';
 import { Logger } from './logger.js';
 import { UI } from './ui.js';
 import { Utils } from './utils.js';
+import { Monitor } from './monitor.js';
 
 export const Actions = {
   currentState: 'main',
@@ -48,7 +49,15 @@ export const Actions = {
     },
 
     select_item_take: async () => {
-      return (Actions.context.availableItems || []).map(item => ({
+      const items = Actions.context.availableItems || [];
+      if (items.length === 0) {
+        UI.addSystemMessage('Нет предметов в наличии. Сначала добавьте предметы.');
+        return [
+          { text: 'Добавить предмет', action: 'add_new_item', style: 'primary' },
+          { text: 'Назад', action: 'cancel', style: 'danger' }
+        ];
+      }
+      return items.map(item => ({
         text: `${item.name} (${item.quantity})`,
         action: 'select_item_for_take',
         params: { itemId: item.id, itemName: item.name }
@@ -82,7 +91,15 @@ export const Actions = {
     ],
 
     select_item_transfer: async () => {
-      return (Actions.context.availableItems || []).map(item => ({
+      const items = Actions.context.availableItems || [];
+      if (items.length === 0) {
+        UI.addSystemMessage('Нет предметов для передачи. Сначала добавьте предметы.');
+        return [
+          { text: 'Добавить предмет', action: 'add_new_item', style: 'primary' },
+          { text: 'Назад', action: 'cancel', style: 'danger' }
+        ];
+      }
+      return items.map(item => ({
         text: `${item.name} (${item.quantity})`,
         action: 'select_item_for_transfer',
         params: { itemId: item.id, itemName: item.name }
@@ -99,7 +116,13 @@ export const Actions = {
     select_recipient: async () => {
       const users = await Database.getAllUsers();
       const currentUser = await Actions.getCurrentUser();
-      return users.filter(u => u.id !== currentUser.id).map(u => ({
+      const available = users.filter(u => u.id !== currentUser.id);
+      if (available.length === 0) {
+        UI.addSystemMessage('Нет других пользователей. Сначала создайте пользователей.');
+        Actions.resetState();
+        return [{ text: 'Назад', action: 'cancel', style: 'danger' }];
+      }
+      return available.map(u => ({
         text: u.name,
         action: 'select_recipient_for_transfer',
         params: { userId: u.id, userName: u.name }
@@ -107,7 +130,15 @@ export const Actions = {
     },
 
     select_item_move: async () => {
-      return (Actions.context.availableItems || []).map(item => ({
+      const items = Actions.context.availableItems || [];
+      if (items.length === 0) {
+        UI.addSystemMessage('Нет предметов для перемещения. Сначала добавьте предметы.');
+        return [
+          { text: 'Добавить предмет', action: 'add_new_item', style: 'primary' },
+          { text: 'Назад', action: 'cancel', style: 'danger' }
+        ];
+      }
+      return items.map(item => ({
         text: `${item.name} (${item.quantity})`,
         action: 'select_item_for_move',
         params: { itemId: item.id, itemName: item.name }
@@ -125,7 +156,13 @@ export const Actions = {
     select_location_to: async () => {
       const locations = await Database.getAllLocations();
       const item = await Database.getItem(Actions.context.selectedItem.itemId);
-      return locations.filter(l => l.id !== item.locationId).map(l => ({
+      const available = locations.filter(l => l.id !== item.locationId);
+      if (available.length === 0) {
+        UI.addSystemMessage('Нет других локаций. Сначала создайте локации.');
+        Actions.resetState();
+        return [{ text: 'Назад', action: 'cancel', style: 'danger' }];
+      }
+      return available.map(l => ({
         text: l.name,
         action: 'select_location_for_move',
         params: { locationId: l.id, locationName: l.name }
@@ -138,7 +175,7 @@ export const Actions = {
       if (debts.length === 0) {
         UI.addSystemMessage('У тебя нет активных долгов');
         Actions.resetState();
-        return [];
+        return [{ text: 'Назад', action: 'cancel', style: 'danger' }];
       }
       const buttons = [];
       for (const d of debts) {
@@ -165,7 +202,7 @@ export const Actions = {
     }
   },
 
-  // ===================== ОБРАБОТЧИКИ (вызываются через execute) =====================
+  // ===================== ОБРАБОТЧИКИ (внутри handlers) =====================
   handlers: {
     async show_items_take() {
       const items = await Database.getAllItems();
@@ -224,6 +261,12 @@ export const Actions = {
     },
 
     async add_new_item() {
+      const categories = await Database.getAllCategories();
+      const locations = await Database.getAllLocations();
+      if (categories.length === 0 || locations.length === 0) {
+        UI.addSystemMessage('Сначала создайте категории и локации', 'error');
+        return;
+      }
       UI.showModal({
         title: 'Новый предмет',
         body: `
@@ -232,18 +275,14 @@ export const Actions = {
           <label>Количество</label>
           <input type="number" id="new-item-qty" value="0" min="0">
           <label>Категория</label>
-          <select id="new-item-category"></select>
+          <select id="new-item-category">
+            ${categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+          </select>
           <label>Локация</label>
-          <select id="new-item-location"></select>
+          <select id="new-item-location">
+            ${locations.map(l => `<option value="${l.id}">${l.name}</option>`).join('')}
+          </select>
         `,
-        onOpen: async () => {
-          const categories = await Database.getAllCategories();
-          const locations = await Database.getAllLocations();
-          document.getElementById('new-item-category').innerHTML =
-            categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-          document.getElementById('new-item-location').innerHTML =
-            locations.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
-        },
         actions: [
           { text: 'Отмена', action: 'close', style: 'danger' },
           { text: 'Создать', action: 'create_item', style: 'primary' }
@@ -464,19 +503,26 @@ export const Actions = {
     const locMap = Object.fromEntries(locations.map(l => [l.id, l.name]));
     UI.showModal({
       title: 'Предметы',
-      body: items.length === 0
-        ? '<div class="empty">Нет предметов</div>'
-        : items.map(i => `
-            <div class="list-item">
-              <span>${Utils.escapeHtml(i.name)} (${i.quantity}) — ${catMap[i.categoryId] || '-'} / ${locMap[i.locationId] || '-'}</span>
-              <div class="item-actions">
-                <button class="mini-btn" data-action="edit-item" data-id="${i.id}">изм</button>
-                <button class="mini-btn danger" data-action="delete-item" data-id="${i.id}">удл</button>
+      body: `
+        <button class="btn" id="btn-add-new-item" style="margin-bottom: 12px; width: 100%;">Новый предмет</button>
+        ${items.length === 0
+          ? '<div class="empty">Нет предметов</div>'
+          : items.map(i => `
+              <div class="list-item">
+                <span>${Utils.escapeHtml(i.name)} (${i.quantity}) — ${catMap[i.categoryId] || '-'} / ${locMap[i.locationId] || '-'}</span>
+                <div class="item-actions">
+                  <button class="mini-btn" data-action="edit-item" data-id="${i.id}">изм</button>
+                  <button class="mini-btn danger" data-action="delete-item" data-id="${i.id}">удл</button>
+                </div>
               </div>
-            </div>
-          `).join(''),
+            `).join('')}
+      `,
       actions: [{ text: 'Закрыть', action: 'close' }],
       onOpen: () => {
+        document.getElementById('btn-add-new-item').onclick = () => {
+          UI.hideModal();
+          Actions.handlers.add_new_item();
+        };
         document.querySelectorAll('[data-action="edit-item"]').forEach(btn => {
           btn.onclick = () => Actions.editItem(btn.dataset.id);
         });
@@ -672,9 +718,9 @@ export const Actions = {
         </div>
         ${users.map(u => `
           <div class="list-item">
-            <span>${Utils.escapeHtml(u.name)} [${roleNames[u.role]}]</span>
+            <span>${Utils.escapeHtml(u.name)} [${roleNames[u.role]}] ${u.id === Actions.currentUserId ? '(вы)' : ''}</span>
             <div class="item-actions">
-              <button class="mini-btn danger" data-action="delete-user" data-id="${u.id}">удл</button>
+              ${u.id !== Actions.currentUserId ? `<button class="mini-btn danger" data-action="delete-user" data-id="${u.id}">удл</button>` : ''}
             </div>
           </div>
         `).join('')}
@@ -719,12 +765,21 @@ export const Actions = {
   // ===================== СЛУЖЕБНЫЕ МЕТОДЫ =====================
 
   async execute(action, params = {}) {
-    if (this.handlers[action]) {
-      await this.handlers[action](params);
-    } else if (typeof this[action] === 'function') {
-      await this[action](params);
-    } else {
-      console.error('Неизвестное действие:', action);
+    Monitor.log('EXECUTE', `Выполнение действия: ${action}`, params);
+    try {
+      if (this.handlers[action]) {
+        await this.handlers[action](params);
+        Monitor.logActionExecution(action, params, true);
+      } else if (typeof this[action] === 'function') {
+        await this[action](params);
+        Monitor.logActionExecution(action, params, true);
+      } else {
+        Monitor.logActionExecution(action, params, false, new Error('Действие не найдено'));
+        console.error('Неизвестное действие:', action);
+      }
+    } catch (error) {
+      Monitor.logActionExecution(action, params, false, error);
+      UI.addSystemMessage(`Ошибка: ${error.message}`, 'error');
     }
   },
 

@@ -1,9 +1,11 @@
 {
-  "name": "InvGE",
+  "name": "InvGE — Учёт оборудования",
   "short_name": "InvGE",
+  "description": "Система учёта IT-оборудования",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0a0a0a",
   "theme_color": "#0a0a0a",
   "icons": [

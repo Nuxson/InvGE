@@ -3,6 +3,7 @@ import { SeedData } from '../data/seed.js';
 import { Actions } from './actions.js';
 import { UI } from './ui.js';
 import { Backup } from './backup.js';
+import { Monitor } from './monitor.js';
 
 export const App = {
   async init() {
@@ -67,6 +68,7 @@ export const App = {
     };
 
     UI.elements.btnExportCsv.onclick = () => Backup.exportToCSV();
+    UI.elements.btnMonitor.onclick = () => UI.showMonitorLogs();
     UI.elements.btnSwitchUser.onclick = () => this.showUserSwitcher();
   }
 };
