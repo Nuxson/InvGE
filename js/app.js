@@ -1,9 +1,8 @@
 import { Database } from './db.js';
 import { SeedData } from '../data/seed.js';
-import { Actions } from './actions.js';
+import { Actions } from './actions/index.js';
 import { UI } from './ui.js';
 import { Backup } from './backup.js';
-import { Monitor } from './monitor.js';
 
 export const App = {
   async init() {
@@ -11,9 +10,14 @@ export const App = {
     await SeedData.init();
     UI.init();
 
+    // ГАРАНТИРОВАННО выбираем пользователя
     const users = await Database.getAllUsers();
     if (users.length > 0) {
       await this.selectUser(users[0].id);
+    } else {
+      // Если пользователей нет — создаём дефолтного
+      const id = await Database.addUser('Администратор', 'admin');
+      await this.selectUser(id);
     }
 
     await Backup.checkDailyBackup();
@@ -26,8 +30,12 @@ export const App = {
   async selectUser(userId) {
     Actions.setCurrentUser(userId);
     const user = await Actions.getCurrentUser();
+    if (!user) {
+      UI.setUserInfo('Неизвестный пользователь');
+      return;
+    }
     const roleNames = { admin: 'админ', keeper: 'кладовщик', user: 'пользователь' };
-    UI.setUserInfo(`${user.name} [${roleNames[user.role]}]`);
+    UI.setUserInfo(`${user.name} [${roleNames[user.role] || user.role}]`);
   },
 
   async showUserSwitcher() {
@@ -40,7 +48,7 @@ export const App = {
         return `
           <div class="list-item" style="cursor: pointer; ${isCurrent ? 'background: #1a2a3a;' : ''}"
                onclick="window.App.switchToUser('${u.id}')">
-            <span>${u.name} [${roleNames[u.role]}] ${isCurrent ? '— текущий' : ''}</span>
+            <span>${u.name} [${roleNames[u.role] || u.role}] ${isCurrent ? '— текущий' : ''}</span>
           </div>
         `;
       }).join(''),
@@ -68,7 +76,6 @@ export const App = {
     };
 
     UI.elements.btnExportCsv.onclick = () => Backup.exportToCSV();
-    UI.elements.btnMonitor.onclick = () => UI.showMonitorLogs();
     UI.elements.btnSwitchUser.onclick = () => this.showUserSwitcher();
   }
 };

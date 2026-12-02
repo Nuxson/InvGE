@@ -1,5 +1,5 @@
 import { Database } from './db.js';
-import { Actions } from './actions.js';
+import { Actions } from './actions/index.js';
 import { Utils } from './utils.js';
 import { Monitor } from './monitor.js';
 
