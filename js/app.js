@@ -1,8 +1,8 @@
-import { Database } from "./core/db.js";
-import { SeedData } from "./data/seed.js";
-import { UI } from "./core/ui.js";
-import { Engine } from "./core/engine.js";
-import { initModules } from "./modules/index.js";
+import { Database } from "../core/db.js";
+import { SeedData } from "../data/seed.js";
+import { UI } from "../core/ui.js";
+import { Engine } from "../core/engine.js";
+import { initModules } from "../modules/index.js";
 
 const App = {
 	async init() {
